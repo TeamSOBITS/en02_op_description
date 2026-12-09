@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Gazebo contact friction of the finger links: default mu 1 let fingertip grasps slip;
+     DART takes min(mu) per pair, so grasped objects need it too. -->
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+  <xacro:macro name="en02_op_friction_link" params="link mu">
+    <gazebo reference="${link}">
+      <mu1>${mu}</mu1>
+      <mu2>${mu}</mu2>
+    </gazebo>
+  </xacro:macro>
+  <xacro:macro name="en02_op_gazebo" params="prefix mu:=2.0">
+    <xacro:en02_op_friction_link link="${prefix}_finger_l_pip_link" mu="${mu}" />
+    <xacro:en02_op_friction_link link="${prefix}_finger_l_dip_link" mu="${mu}" />
+    <xacro:en02_op_friction_link link="${prefix}_finger_r_pip_link" mu="${mu}" />
+    <xacro:en02_op_friction_link link="${prefix}_finger_r_dip_link" mu="${mu}" />
+    <xacro:en02_op_friction_link link="${prefix}_finger_c_mcp_link" mu="${mu}" />
+    <xacro:en02_op_friction_link link="${prefix}_finger_c_ip_link" mu="${mu}" />
+  </xacro:macro>
+</robot>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Position transmissions of the eight EN02-OP joints (r_mcp included, as before the split). -->
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+  <xacro:macro name="en02_op_position_transmission" params="joint">
+    <transmission name="${joint}_transmission">
+      <type>transmission_interface/SimpleTransmission</type>
+      <joint name="${joint}">
+        <hardwareInterface>hardware_interface/PositionJointInterface</hardwareInterface>
+      </joint>
+      <actuator name="${joint}_actuator">
+        <mechanicalReduction>1</mechanicalReduction>
+      </actuator>
+    </transmission>
+  </xacro:macro>
+
+  <xacro:macro name="en02_op_transmission" params="prefix">
+    <xacro:en02_op_position_transmission joint="${prefix}_finger_l_mcp_joint" />
+    <xacro:en02_op_position_transmission joint="${prefix}_finger_r_mcp_joint" />
+    <xacro:en02_op_position_transmission joint="${prefix}_finger_l_pip_joint" />
+    <xacro:en02_op_position_transmission joint="${prefix}_finger_l_dip_joint" />
+    <xacro:en02_op_position_transmission joint="${prefix}_finger_c_mcp_joint" />
+    <xacro:en02_op_position_transmission joint="${prefix}_finger_c_ip_joint" />
+    <xacro:en02_op_position_transmission joint="${prefix}_finger_r_pip_joint" />
+    <xacro:en02_op_position_transmission joint="${prefix}_finger_r_dip_joint" />
+  </xacro:macro>
+</robot>

@@ -1,0 +1,314 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- EN02-OP three-finger hand (Westwood Robotics, GPL-3.0) as a robot-agnostic macro.
+     Names: <prefix>_cmc_link (hand root), <prefix>_finger_{l,r,c}_*; the host robot supplies parent and origin. -->
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+  <xacro:include filename="$(find en02_op_description)/urdf/en02_op.transmission.xacro" />
+
+  <!-- Closing travel measured on the assembled gripper: the c_ip and dip joints
+       reach 120 deg, past the pi/2 the CAD model assumed. -->
+  <xacro:property name="en02_op_finger_close" value="${radians(120)}" />
+  <xacro:property name="en02_op_mesh_dir" value="file://$(find en02_op_description)/meshes" />
+
+  <!-- side: left | right (mirrored build). r_mcp mimics l_mcp: the 2/3-finger switching gear. -->
+  <xacro:macro name="en02_op_hand" params="prefix side parent *origin effort_ratio:=1.0 transmissions:=true mesh_dir:=${en02_op_mesh_dir}">
+    <xacro:unless value="${side in ('left', 'right')}">
+      ${xacro.fatal("en02_op_hand: side must be 'left' or 'right'")}
+    </xacro:unless>
+    <xacro:property name="y_sign" value="${1.0 if side == 'left' else -1.0}" />
+
+    <joint name="${prefix}_cmc_joint" type="fixed" >
+      <parent link="${parent}" />
+      <child link="${prefix}_cmc_link" />
+      <xacro:insert_block name="origin" />
+    </joint>
+
+    <link name="${prefix}_cmc_link" >
+      <visual>
+        <origin xyz="0.0 0.0 0.0" rpy="${-y_sign * pi/2} ${y_sign * pi/2} 0.0" />
+        <geometry>
+          <mesh filename="${mesh_dir}/hand_base.stl" scale="0.001 0.001 0.001" />
+        </geometry>
+        <material name="black" />
+      </visual>
+      <inertial>
+        <origin xyz="0.00852612 ${y_sign * 0.008875} 0.0" rpy="${-y_sign * pi/2} ${y_sign * pi/2} 0.0" />
+        <!-- <mass value="0.1814929213426" /> -->
+        <mass value="0.181" />
+        <inertia ixx="${1/12*0.181*(0.0645**2+0.0826**2)}" ixy="0.0" ixz="0.0"
+                 iyy="${1/12*0.181*(0.108**2+0.0645**2)}" iyz="0.0"
+                 izz="${1/12*0.181*(0.108**2+0.0826**2)}" />
+      </inertial>
+    </link>
+
+<!-- l_finger -->
+    <joint name="${prefix}_finger_l_mcp_joint" type="revolute" >
+      <parent link="${prefix}_cmc_link" />
+      <child link="${prefix}_finger_l_mcp_link" />
+      <origin xyz="-0.002855 ${y_sign * 0.018025} ${y_sign * 0.024532}" rpy="0.0 0.0 0.0" />
+      <axis xyz="0.0 1.0 0.0 " />
+      <limit lower="${-pi/2}" upper="${pi/2}" effort="${0.52 * effort_ratio}" velocity="11.031179004" />
+    </joint>
+
+    <link name="${prefix}_finger_l_mcp_link" >
+      <visual>
+        <origin xyz="0.0 0.0 0.0" rpy="${-y_sign * pi/2} ${y_sign * (2*pi/15 + pi/2)} 0.0" />
+        <geometry>
+          <mesh filename="${mesh_dir}/switching_gear.stl" scale="0.001 0.001 0.001" />
+        </geometry>
+        <material name="black" />
+      </visual>
+      <inertial>
+        <origin xyz="0.0 0.0 0.0" rpy="${-y_sign * pi/2} ${y_sign * (2*pi/15 + pi/2)} 0.0" />
+        <!-- <mass value="0.022421331012" /> -->
+        <mass value="0.0224" />
+        <inertia ixx="${1/12*0.0224*(0.0645**2+0.0826**2)}" ixy="0.0" ixz="0.0"
+                 iyy="${1/12*0.0224*(0.108**2 +0.0645**2)}" iyz="0.0"
+                 izz="${1/12*0.0224*(0.108**2+0.0826**2)}" />
+      </inertial>
+    </link>      
+
+    <joint name="${prefix}_finger_l_pip_joint" type="revolute" >
+      <parent link="${prefix}_finger_l_mcp_link" />
+      <child link="${prefix}_finger_l_pip_link" />
+      <origin xyz="-0.02125 ${y_sign * 0.019006} ${y_sign * 0.040125}" rpy="0.0 0.0 0.0" />
+      <axis xyz="1.0 0.0 0.0 " />
+      <limit lower="${-pi/6}" upper="${pi/2}" effort="${0.52 * effort_ratio}" velocity="11.031179004" />
+    </joint>
+
+    <link name="${prefix}_finger_l_pip_link" >
+      <visual>
+        <origin xyz="0.0 0.0 0.0" rpy="${-y_sign * pi/2} ${y_sign * pi/2} 0.0" />
+        <geometry>
+          <mesh filename="${mesh_dir}/middle_pharanx.stl" scale="0.001 0.001 0.001" />
+        </geometry>
+        <material name="black" />
+      </visual>
+      <collision>
+        <origin xyz="0.01445 ${y_sign * 0.030375} 0.0" rpy="${-y_sign * pi/2} ${y_sign * pi/2} 0.0" />
+        <geometry>
+          <box size="0.022 0.031 0.030" />
+        </geometry>
+      </collision>
+      <inertial>
+        <origin xyz="0.01445 ${y_sign * 0.030375} 0.0" rpy="${-y_sign * pi/2} ${y_sign * pi/2} 0.0" />
+        <!-- <origin xyz="0.0 0.0 0.0" rpy="${-y_sign * pi/2} ${y_sign * pi/2} 0.0" /> -->
+        <!-- <mass value="0.036103135757000006" /> -->
+        <mass value="0.0361" />
+        <inertia ixx="${1/12*0.0361*(0.031**2+0.030**2)}" ixy="0.0" ixz="0.0"
+                 iyy="${1/12*0.0361*(0.022**2+0.031**2)}" iyz="0.0"
+                 izz="${1/12*0.0361*(0.022**2+0.031**2)}" />
+      </inertial>
+    </link>
+
+
+    <joint name="${prefix}_finger_l_dip_joint" type="revolute" >
+      <parent link="${prefix}_finger_l_pip_link" />
+      <child link="${prefix}_finger_l_dip_link" />
+      <origin xyz="0.0 ${y_sign * 0.050} 0.0" rpy="0.0 0.0 0.0" />
+      <axis xyz="1.0 0.0 0.0 " />
+      <limit lower="${-en02_op_finger_close}" upper="${pi/6}" effort="${0.52 * effort_ratio}" velocity="11.031179004" />
+    </joint>
+
+    <link name="${prefix}_finger_l_dip_link" >
+      <visual>
+        <origin xyz="0.0 0.0 0.0" rpy="${-y_sign * pi/2} ${y_sign * pi/2} 0.0" />
+        <geometry>
+          <mesh filename="${mesh_dir}/distal_pharanx.stl" scale="0.001 0.001 0.001" />
+        </geometry>
+        <material name="black" />
+      </visual>
+      <collision>
+        <origin xyz="0.01445 ${y_sign * 0.032375} ${-y_sign * 0.001}" rpy="${-y_sign * pi/2} ${y_sign * pi/2} 0.0" />
+        <geometry>
+          <box size="0.022 0.031 0.035" />
+        </geometry>
+      </collision>
+      <inertial>
+        <origin xyz="0.01445 ${y_sign * 0.032375} ${-y_sign * 0.001}" rpy="${-y_sign * pi/2} ${y_sign * pi/2} 0.0" />
+        <!-- <origin xyz="0.0 0.0 0.0" rpy="${-y_sign * pi/2} ${y_sign * pi/2} 0.0" /> -->
+        <!-- <mass value="0.0371972081495" /> -->
+        <mass value="0.0372" />
+        <inertia ixx="${1/12*0.0372*(0.035**2+0.031**2)}" ixy="0.0" ixz="0.0"
+                 iyy="${1/12*0.0372*(0.022**2+0.035**2)}" iyz="0.0"
+                 izz="${1/12*0.0372*(0.022**2+0.031**2)}" />
+      </inertial>
+    </link>
+
+<!-- r_finger -->
+<!-- mimic part -->
+    <joint name="${prefix}_finger_r_mcp_joint" type="revolute" >
+      <parent link="${prefix}_cmc_link" />
+      <child link="${prefix}_finger_r_mcp_link" />
+      <origin xyz="-0.002855 ${y_sign * 0.020025} ${-y_sign * 0.024532}" rpy="0.0 0.0 0.0" />
+      <axis xyz="0.0 -1.0 0.0 " />
+      <limit lower="${-pi/2}" upper="${pi/2}" effort="${0.52 * effort_ratio}" velocity="11.031179004" />
+      <mimic joint="${prefix}_finger_l_mcp_joint" multiplier="1.0" />
+    </joint>
+
+    <link name="${prefix}_finger_r_mcp_link" >
+      <visual>
+        <origin xyz="0.0 0.0 0.0" rpy="${-y_sign * pi/2} ${y_sign * pi/2} 0.0" />
+        <geometry>
+          <mesh filename="${mesh_dir}/switching_gear_m.stl" scale="0.001 0.001 0.001" />
+        </geometry>
+        <material name="black" />
+      </visual>
+      <inertial>
+        <origin xyz="0.0 0.0 0.0" rpy="${-y_sign * pi/2} ${y_sign * (2*pi/15 + pi/2)} 0.0" />
+        <!-- <mass value="0.0216864236256" /> -->
+        <mass value="0.0217" />
+        <inertia ixx="${1/12*0.0217*(0.0645**2+0.0826**2)}" ixy="0.0" ixz="0.0"
+                 iyy="${1/12*0.0217*(0.108**2 +0.0645**2)}" iyz="0.0"
+                 izz="${1/12*0.0217*(0.108**2+0.0826**2)}" />
+      </inertial>
+    </link>
+
+    <joint name="${prefix}_finger_r_pip_joint" type="revolute" >
+      <parent link="${prefix}_finger_r_mcp_link" />
+      <child link="${prefix}_finger_r_pip_link" />
+      <origin xyz="-0.02125 ${y_sign * 0.016750} ${-y_sign * 0.040125}" rpy="0.0 0.0 0.0" />
+      <axis xyz="1.0 0.0 0.0 " />
+      <limit lower="${-pi/2}" upper="${pi/6}" effort="${0.52 * effort_ratio}" velocity="11.031179004" />
+    </joint>
+
+    <link name="${prefix}_finger_r_pip_link" >
+      <visual>
+        <origin xyz="0.0 0.0 0.0" rpy="${-y_sign * pi/2} ${-y_sign * pi/2} 0.0" />
+        <geometry>
+          <mesh filename="${mesh_dir}/middle_pharanx_m.stl" scale="0.001 0.001 0.001" />
+        </geometry>
+        <material name="black" />
+      </visual>
+      <collision>
+        <origin xyz="0.01445 ${y_sign * 0.030375} 0.0" rpy="${-y_sign * pi/2} ${y_sign * pi/2} 0.0" />
+        <geometry>
+          <box size="0.022 0.031 0.030" />
+        </geometry>
+      </collision>
+      <inertial>
+        <origin xyz="0.01445 ${y_sign * 0.030375} 0.0" rpy="${-y_sign * pi/2} ${y_sign * pi/2} 0.0" />
+        <!-- <origin xyz="0.0 0.0 0.0" rpy="${-y_sign * pi/2} ${-y_sign * pi/2} 0.0" /> -->
+        <!-- <mass value="0.0361032786215" /> -->
+        <mass value="0.0361" />
+        <inertia ixx="${1/12*0.0361*(0.031**2+0.030**2)}" ixy="0.0" ixz="0.0"
+                 iyy="${1/12*0.0361*(0.022**2+0.030**2)}" iyz="0.0"
+                 izz="${1/12*0.0361*(0.022**2+0.031**2)}" />
+      </inertial>
+    </link>
+
+    <joint name="${prefix}_finger_r_dip_joint" type="revolute" >
+      <parent link="${prefix}_finger_r_pip_link" />
+      <child link="${prefix}_finger_r_dip_link" />
+      <origin xyz="0.0 ${y_sign * 0.050} 0.0" rpy="0.0 0.0 0.0" />
+      <axis xyz="1.0 0.0 0.0 " />
+      <limit lower="${-pi/6}" upper="${en02_op_finger_close}" effort="${0.52 * effort_ratio}" velocity="11.031179004" />
+    </joint>
+
+    <link name="${prefix}_finger_r_dip_link" >
+      <visual>
+        <origin xyz="0.0 0.0 0.0" rpy="${-y_sign * pi/2} ${-y_sign * pi/2} 0.0" />
+        <geometry>
+          <mesh filename="${mesh_dir}/distal_pharanx_m.stl" scale="0.001 0.001 0.001" />
+        </geometry>
+        <material name="black" />
+      </visual>
+      <collision>
+        <origin xyz="0.01445 ${y_sign * 0.032375} ${y_sign * 0.001}" rpy="${-y_sign * pi/2} ${y_sign * pi/2} 0.0" />
+        <geometry>
+          <box size="0.022 0.031 0.035" />
+        </geometry>
+      </collision>
+      <inertial>
+        <origin xyz="0.01445 ${y_sign * 0.032375} ${y_sign * 0.001}" rpy="${-y_sign * pi/2} ${y_sign * pi/2} 0.0" />
+        <!-- <origin xyz="0.0 0.0 0.0" rpy="${-y_sign * pi/2} ${-y_sign * pi/2} 0.0" /> -->
+        <!-- <mass value="0.0371997477059" /> -->
+        <mass value="0.0372" />
+        <inertia ixx="${1/12*0.0372*(0.035**2+0.031**2)}" ixy="0.0" ixz="0.0"
+                 iyy="${1/12*0.0372*(0.022**2+0.035**2)}" iyz="0.0"
+                 izz="${1/12*0.0372*(0.022**2+0.031**2)}" />
+      </inertial>
+    </link>
+  
+<!-- c_finger-->
+    <joint name="${prefix}_finger_c_mcp_joint" type="revolute" >
+      <parent link="${prefix}_cmc_link" />
+      <child link="${prefix}_finger_c_mcp_link" />
+      <origin xyz="0.036751 ${y_sign * 0.036625} ${y_sign * 0.014550} " rpy="0.0 0.0 0.0" />
+      <axis xyz="0.0 0.0 1.0 " />
+      <!-- <limit lower="${-pi/2}" upper="${pi/6}" effort="${0.52 * effort_ratio}" velocity="11.031179004" /> -->
+      <xacro:if value="${side == 'left'}">
+        <limit lower="${-pi/2}" upper="${pi/6}" effort="${0.52 * effort_ratio}" velocity="11.031" />
+      </xacro:if>
+      <xacro:if value="${side == 'right'}">
+        <limit lower="${-pi/6}" upper="${pi/2}" effort="${0.52 * effort_ratio}" velocity="11.031" />
+      </xacro:if>
+    </joint>
+
+    <link name="${prefix}_finger_c_mcp_link" >
+      <visual>
+        <origin xyz="0.0 0.0 0.0" rpy="${-y_sign * pi/2} 0.0 0.0" />
+        <geometry>
+          <mesh filename="${mesh_dir}/thumb_middle_pharanx.stl" scale="0.001 0.001 0.001" />
+        </geometry>
+        <material name="black" />
+      </visual>
+      <collision>
+        <origin xyz="-0.001 ${y_sign * 0.032375} ${-y_sign * 0.01445}" rpy="0.0 0.0 0.0" />
+        <geometry>
+          <box size="0.022 0.031 0.034" />
+        </geometry>
+      </collision>
+      <inertial>
+        <origin xyz="-0.001 ${y_sign * 0.032375} ${-y_sign * 0.01445}" rpy="0.0 0.0 0.0" />
+        <!-- <origin xyz="0.0 0.0 0.0" rpy="${-y_sign * pi/2} 0.0 0.0" /> -->
+        <!-- <mass value="0.0377428526807" /> -->
+        <mass value="0.0377" />
+        <inertia ixx="${1/12*0.0377*(0.034**2+0.031**2)}" ixy="0.0" ixz="0.0"
+                 iyy="${1/12*0.0377*(0.022**2+0.034**2)}" iyz="0.0"
+                 izz="${1/12*0.0377*(0.022**2+0.031**2)}" />
+      </inertial>
+    </link>
+
+    <joint name="${prefix}_finger_c_ip_joint" type="revolute" >
+      <parent link="${prefix}_finger_c_mcp_link" />
+      <child link="${prefix}_finger_c_ip_link" />
+      <origin xyz="0.0 ${y_sign * 0.050} 0.0" rpy="0.0 0.0 0.0" />
+      <axis xyz="0.0 0.0 1.0 " />
+      <xacro:if value="${side == 'right'}">
+        <limit lower="${-en02_op_finger_close}" upper="${pi/6}" effort="${0.52 * effort_ratio}" velocity="11.031" />
+      </xacro:if>
+      <xacro:if value="${side == 'left'}">
+        <limit lower="${-pi/6}" upper="${en02_op_finger_close}" effort="${0.52 * effort_ratio}" velocity="11.031" />
+      </xacro:if>
+    </joint>
+
+    <link name="${prefix}_finger_c_ip_link" >
+      <visual>
+        <origin xyz="0.0 0.0 0.0" rpy="${-y_sign * pi/2} 0.0 0.0" />
+        <geometry>
+          <mesh filename="${mesh_dir}/thumb_distal_pharanx.stl" scale="0.001 0.001 0.001" />
+        </geometry>
+        <material name="black" />
+      </visual>
+      <collision>
+        <origin xyz="-0.001 ${y_sign * 0.034375} ${-y_sign * 0.01445}" rpy="0.0 0.0 0.0" />
+        <geometry>
+          <box size="0.022 0.031 0.0334" />
+        </geometry>
+      </collision>
+      <inertial>
+        <origin xyz="-0.001 ${y_sign * 0.034375} ${-y_sign * 0.01445}" rpy="0.0 0.0 0.0" />
+        <!-- <origin xyz="0.0 0.0 0.0" rpy="${-y_sign * pi/2} 0.0 0.0" /> -->
+        <!-- <mass value="0.017059696584599996" /> -->
+        <mass value="0.0171" />
+        <inertia ixx="${1/12*0.0171*(0.0334**2+0.031**2)}" ixy="0.0" ixz="0.0"
+                 iyy="${1/12*0.0171*(0.022**2+0.0334**2)}" iyz="0.0"
+                 izz="${1/12*0.0171*(0.022**2+0.031**2)}" />
+      </inertial>
+    </link>
+
+    <xacro:if value="${transmissions}">
+      <xacro:en02_op_transmission prefix="${prefix}" />
+    </xacro:if>
+  </xacro:macro>
+</robot>

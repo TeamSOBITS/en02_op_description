@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- One EN02-OP hand without a robot. mount:=fixed welds it to world (bench);
+     mount:=floating puts 6 virtual joints (x y z roll pitch yaw) in between, driven by e.g. a tracked wrist pose. -->
+<robot name="en02_op" xmlns:xacro="http://ros.org/wiki/xacro">
+  <xacro:include filename="$(find en02_op_description)/urdf/en02_op.macro.xacro" />
+  <xacro:include filename="$(find en02_op_description)/urdf/floating_mount.xacro" />
+
+  <xacro:arg name="side"   default="right" />
+  <xacro:arg name="prefix" default="hand_$(arg side)" />
+  <xacro:arg name="mount"  default="fixed" />
+
+  <link name="world" />
+  <xacro:floating_mount prefix="$(arg prefix)" mount="$(arg mount)" parent="world" />
+  <xacro:en02_op_hand prefix="$(arg prefix)" side="$(arg side)" parent="$(arg prefix)_mount_link">
+    <origin xyz="0 0 0" rpy="0 0 0" />
+  </xacro:en02_op_hand>
+</robot>
