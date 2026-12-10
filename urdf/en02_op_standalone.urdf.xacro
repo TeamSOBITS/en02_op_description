@@ -2,12 +2,19 @@
 <!-- One EN02-OP hand without a robot. mount:=fixed welds it to world (bench);
      mount:=floating puts 6 virtual joints (x y z roll pitch yaw) in between, driven by e.g. a tracked wrist pose. -->
 <robot name="en02_op" xmlns:xacro="http://ros.org/wiki/xacro">
-  <xacro:include filename="$(find en02_op_description)/urdf/en02_op.macro.xacro" />
+  <xacro:include filename="$(find en02_op_description)/urdf/en02_op.ros2_control.xacro" />
   <xacro:include filename="$(find en02_op_description)/urdf/floating_mount.xacro" />
 
   <xacro:arg name="side"   default="right" />
   <xacro:arg name="prefix" default="hand_$(arg side)" />
   <xacro:arg name="mount"  default="fixed" />
+  <!-- none (description only) | mock | gz | dynamixel; gz reads controllers_yaml (absolute path) -->
+  <xacro:arg name="hardware"         default="none" />
+  <xacro:arg name="controllers_yaml" default="" />
+  <xacro:arg name="port"             default="/dev/ttyUSB0" />
+  <!-- Servo ids base+1..7 (SOBIT HOME: 50 left, 60 right) -->
+  <xacro:arg name="dxl_id_base"      default="60" />
+  <xacro:property name="hardware" value="$(arg hardware)" />
 
   <!-- The host robot defines it in robot descriptions -->
   <material name="black">
@@ -19,4 +26,18 @@
   <xacro:en02_op_hand prefix="$(arg prefix)" side="$(arg side)" parent="$(arg prefix)_mount_link">
     <origin xyz="0 0 0" rpy="0 0 0" />
   </xacro:en02_op_hand>
+
+  <xacro:unless value="${hardware == 'none'}">
+    <ros2_control name="$(arg prefix)_system" type="system">
+      <xacro:standalone_hardware hardware="${hardware}" port="$(arg port)" />
+      <xacro:en02_op_ros2_control_joints prefix="$(arg prefix)" side="$(arg side)"
+                                         sim="${hardware != 'dynamixel'}" dxl_id_base="$(arg dxl_id_base)" />
+      <xacro:if value="${'$(arg mount)' == 'floating'}">
+        <xacro:floating_mount_ros2_control_joints prefix="$(arg prefix)" />
+      </xacro:if>
+    </ros2_control>
+    <xacro:if value="${hardware == 'gz'}">
+      <xacro:standalone_gz_plugin controllers_yaml="$(arg controllers_yaml)" />
+    </xacro:if>
+  </xacro:unless>
 </robot>
