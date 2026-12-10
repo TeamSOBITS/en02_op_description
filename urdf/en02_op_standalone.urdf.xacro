@@ -9,6 +9,11 @@
   <xacro:arg name="prefix" default="hand_$(arg side)" />
   <xacro:arg name="mount"  default="fixed" />
 
+  <!-- The host robot defines it in robot descriptions -->
+  <material name="black">
+    <color rgba="0.1 0.1 0.1 1.0" />
+  </material>
+
   <link name="world" />
   <xacro:floating_mount prefix="$(arg prefix)" mount="$(arg mount)" parent="world" />
   <xacro:en02_op_hand prefix="$(arg prefix)" side="$(arg side)" parent="$(arg prefix)_mount_link">

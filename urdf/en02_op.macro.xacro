@@ -9,6 +9,15 @@
   <xacro:property name="en02_op_finger_close" value="${radians(120)}" />
   <xacro:property name="en02_op_mesh_dir" value="file://$(find en02_op_description)/meshes" />
 
+  <xacro:macro name="en02_op_tip" params="prefix finger parent xyz">
+    <joint name="${prefix}_finger_${finger}_tip_joint" type="fixed">
+      <parent link="${prefix}_finger_${finger}_${parent}_link" />
+      <child link="${prefix}_finger_${finger}_tip_link" />
+      <origin xyz="${xyz}" rpy="0.0 0.0 0.0" />
+    </joint>
+    <link name="${prefix}_finger_${finger}_tip_link" />
+  </xacro:macro>
+
   <!-- side: left | right (mirrored build). r_mcp mimics l_mcp: the 2/3-finger switching gear. -->
   <xacro:macro name="en02_op_hand" params="prefix side parent *origin effort_ratio:=1.0 transmissions:=true mesh_dir:=${en02_op_mesh_dir}">
     <xacro:unless value="${side in ('left', 'right')}">
@@ -306,6 +315,12 @@
                  izz="${1/12*0.0171*(0.022**2+0.031**2)}" />
       </inertial>
     </link>
+
+    <!-- Fingertips: far end of each distal phalanx (mesh end at 50 mm), on its collision box centre line;
+         frames for teleop retargeting and grasp targets -->
+    <xacro:en02_op_tip prefix="${prefix}" finger="l" parent="dip" xyz="0.01445 ${y_sign * 0.050} ${-y_sign * 0.001}" />
+    <xacro:en02_op_tip prefix="${prefix}" finger="r" parent="dip" xyz="0.01445 ${y_sign * 0.050} ${y_sign * 0.001}" />
+    <xacro:en02_op_tip prefix="${prefix}" finger="c" parent="ip"  xyz="-0.001 ${y_sign * 0.050} ${-y_sign * 0.01445}" />
 
     <xacro:if value="${transmissions}">
       <xacro:en02_op_transmission prefix="${prefix}" />
