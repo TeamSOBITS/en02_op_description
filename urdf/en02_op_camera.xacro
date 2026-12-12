@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- Wrist camera of the EN02-OP hand (SOBIT camera module on the palm): ELP-USBGS1200P01-H120 global shutter,
+     AR0234 1/2.6", 1920x1200 @ 90 fps MJPEG, M12 lens (datasheet HFOV 126 / VFOV ~84 deg); used in its
+     calibrated 640x480 mode (HFOV ~106 / VFOV ~90 deg; per-unit calibration lives with the host robot).
+     Links: <prefix>_camera_base_link (mount) -> <prefix>_camera_link (module) -> <prefix>_camera_optical_frame
+     (ROS optical: z forward, x right, y down; the fingers enter the real image from the bottom). -->
+<robot xmlns:xacro="http://ros.org/wiki/xacro">
+
+  <!-- Mount on <prefix>_cmc_link per build, from Onshape SOBIT HOME main_v2 (cam_module vs palm, mesh
+       registration error below 0.7 mm); the right module sits rolled by pi. -->
+  <xacro:property name="en02_op_camera_pitch" value="${0.600541126983 - pi/2}" />
+  <xacro:property name="en02_op_camera_xyz" value="0.0752593 0.0278260 -0.022120" />
+  <xacro:property name="en02_op_camera_rpy" value="${pi/4} ${-pi/2} 0.0" />
+  <xacro:property name="en02_op_optical_xyz" value="0.0 0.0285 0.0" />
+  <xacro:property name="en02_op_optical_rpy" value="${pi/2} 0.0 ${pi}" />
+
+  <xacro:macro name="en02_op_camera" params="prefix side mesh_dir">
+    <joint name="${prefix}_camera_base_joint" type="fixed">
+      <parent link="${prefix}_cmc_link" />
+      <child link="${prefix}_camera_base_link" />
+      <xacro:if value="${side == 'left'}">
+        <origin xyz="-0.00174888 0.005125 0.042" rpy="0.0 ${en02_op_camera_pitch} 0.0" />
+      </xacro:if>
+      <xacro:if value="${side == 'right'}">
+        <origin xyz="0.03475112 -0.005125 0.017" rpy="${pi} ${en02_op_camera_pitch} 0.0" />
+      </xacro:if>
+    </joint>
+
+    <link name="${prefix}_camera_base_link">
+      <visual>
+        <origin xyz="0.0 0.0 0.0" rpy="0.0 ${-pi/2} ${pi/2}" />
+        <geometry>
+          <mesh filename="${mesh_dir}/camera/hand_cam_base.stl" scale="0.001 0.001 0.001" />
+        </geometry>
+        <material name="black" />
+      </visual>
+      <collision>
+        <origin xyz="0.0 0.0 0.0" rpy="0.0 0.0 0.0" />
+        <geometry>
+          <box size="0.05 0.05 0.05" />
+        </geometry>
+      </collision>
+    </link>
+
+    <joint name="${prefix}_camera_joint" type="fixed">
+      <parent link="${prefix}_camera_base_link" />
+      <child link="${prefix}_camera_link" />
+      <origin xyz="${en02_op_camera_xyz}" rpy="${en02_op_camera_rpy}" />
+    </joint>
+
+    <link name="${prefix}_camera_link">
+      <visual>
+        <origin xyz="0.0 0.0 0.0" rpy="0.0 0.0 0.0" />
+        <geometry>
+          <mesh filename="${mesh_dir}/camera/cam_elp.stl" scale="0.001 0.001 0.001" />
+        </geometry>
+        <material name="black" />
+      </visual>
+      <collision>
+        <origin xyz="0.0 0.0 0.0" rpy="0.0 0.0 0.0" />
+        <geometry>
+          <box size="0.05 0.05 0.05" />
+        </geometry>
+      </collision>
+    </link>
+
+    <joint name="${prefix}_camera_optical_joint" type="fixed">
+      <parent link="${prefix}_camera_link" />
+      <child link="${prefix}_camera_optical_frame" />
+      <origin xyz="${en02_op_optical_xyz}" rpy="${en02_op_optical_rpy}" />
+    </joint>
+
+    <link name="${prefix}_camera_optical_frame" />
+  </xacro:macro>
+</robot>

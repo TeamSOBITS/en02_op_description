@@ -16,4 +16,31 @@
     <xacro:en02_op_friction_link link="${prefix}_finger_c_mcp_link" mu="${mu}" />
     <xacro:en02_op_friction_link link="${prefix}_finger_c_ip_link" mu="${mu}" />
   </xacro:macro>
+
+  <!-- gz camera of the wrist module (en02_op_camera.xacro) in its calibrated 640x480 @ 30 fps mode: the mean
+       fx of the calibrations (240.91 px) gives HFOV 1.85097 rad. A custom <lens> renders blocky noise in gz. -->
+  <xacro:macro name="en02_op_camera_gazebo" params="prefix topic hfov:=1.85097 width:=640 height:=480 rate:=30">
+    <gazebo reference="${prefix}_camera_optical_frame">
+      <sensor name="${prefix}_camera_color" type="camera">
+        <!-- optical frame (z forward, y down) to the gz camera (x forward, z up) -->
+        <pose>0 0 0 ${pi/2} ${-pi/2} 0</pose>
+        <gz_frame_id>${prefix}_camera_optical_frame</gz_frame_id>
+        <topic>${topic}</topic>
+        <always_on>1</always_on>
+        <visualize>false</visualize>
+        <update_rate>${rate}</update_rate>
+        <camera name="${prefix}_camera_color">
+          <horizontal_fov>${hfov}</horizontal_fov>
+          <image>
+            <width>${width}</width>
+            <height>${height}</height>
+            <format>RGB_INT8</format>
+          </image>
+          <clip>
+            <near>0.01</near>
+          </clip>
+        </camera>
+      </sensor>
+    </gazebo>
+  </xacro:macro>
 </robot>
