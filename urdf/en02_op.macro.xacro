@@ -20,7 +20,7 @@
   </xacro:macro>
 
   <!-- side: left | right (mirrored build). r_mcp mimics l_mcp: the 2/3-finger switching gear. -->
-  <xacro:macro name="en02_op_hand" params="prefix side parent *origin effort_ratio:=1.0 transmissions:=true camera:=true mesh_dir:=${en02_op_mesh_dir}">
+  <xacro:macro name="en02_op_hand" params="prefix side parent *origin effort_ratio:=1.0 transmissions:=true camera:=true tcp:=true mesh_dir:=${en02_op_mesh_dir}">
     <xacro:unless value="${side in ('left', 'right')}">
       ${xacro.fatal("en02_op_hand: side must be 'left' or 'right'")}
     </xacro:unless>
@@ -325,6 +325,17 @@
 
     <xacro:if value="${transmissions}">
       <xacro:en02_op_transmission prefix="${prefix}" />
+    </xacro:if>
+
+    <!-- TCP (UMI convention): where the three fingertip frames meet in a pinch (4 mm apart, mcp 0), x along the approach
+         direction as the YUBI TCP; recorded end-effector poses are of this frame -->
+    <xacro:if value="${tcp}">
+      <joint name="${prefix}_end_effector_joint" type="fixed">
+        <parent link="${prefix}_cmc_link" />
+        <child link="${prefix}_end_effector_link" />
+        <origin xyz="-0.0113 ${y_sign * 0.1157} 0.0" rpy="0.0 0.0 ${y_sign * pi/2}" />
+      </joint>
+      <link name="${prefix}_end_effector_link" />
     </xacro:if>
 
     <!-- Wrist camera module (en02_op_camera.xacro) -->
