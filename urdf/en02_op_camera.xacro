@@ -35,6 +35,12 @@
         <material name="black" />
       </visual>
       <!-- No collider: the bracket only links the palm to the camera module and is not a contact surface -->
+      <!-- No published net weight: estimated from hand_cam_base.stl as solid printed plastic (1.24 g/cm3, an upper bound) -->
+      <inertial>
+        <origin xyz="0.04584 0.0023 -0.02212" rpy="0.0 0.0 0.0" />
+        <mass value="0.0205" />
+        <inertia ixx="1.444e-05" ixy="-1.45e-05" ixz="0.0" iyy="2.638e-05" iyz="0.0" izz="3.299e-05" />
+      </inertial>
     </link>
 
     <joint name="${prefix}_camera_joint" type="fixed">
@@ -64,6 +70,12 @@
         <origin xyz="0.0 0.0183 0.0" rpy="${pi/2} 0.0 0.0" />
         <geometry><cylinder radius="0.0085" length="0.0178" /></geometry>
       </collision>
+      <!-- ELP publishes no net weight: estimated from the fitted parts (board 2.0, holder 1.2, lens 2.5 g/cm3) -->
+      <inertial>
+        <origin xyz="0.0 0.01037 0.0001" rpy="0.0 0.0 0.0" />
+        <mass value="0.0197" />
+        <inertia ixx="2.654e-06" ixy="0.0" ixz="0.0" iyy="2.092e-06" iyz="0.0" izz="2.73e-06" />
+      </inertial>
     </link>
 
     <joint name="${prefix}_camera_optical_joint" type="fixed">
