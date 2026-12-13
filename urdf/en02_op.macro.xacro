@@ -47,6 +47,14 @@
           <box size="0.060 0.045 0.090" />
         </geometry>
       </collision>
+      <!-- Wrist flange of hand_base.stl (64 mm ring around the arm's wrist disc), from the palm box back to
+           1 mm short of the arm's wrist servo -->
+      <collision>
+        <origin xyz="0.0 ${-y_sign * 0.01315} 0.0" rpy="${pi/2} 0.0 0.0" />
+        <geometry>
+          <cylinder radius="0.032" length="0.0177" />
+        </geometry>
+      </collision>
       <inertial>
         <origin xyz="0.00852612 ${y_sign * 0.008875} 0.0" rpy="${-y_sign * pi/2} ${y_sign * pi/2} 0.0" />
         <!-- <mass value="0.1814929213426" /> -->
