@@ -1,11 +1,11 @@
-"""The floating rig with EN02-OP hands (floating_ee) for sobits_sim_worlds.sim_launch (sim_minimal): the hands and a
-head camera posed by the simulator's pose drive, no robot body. The arguments every robot shares (robot_name, world,
+"""The floating rig with EN02-OP hands (en02_op_floating) for sobits_sim_worlds.sim_launch (sim_minimal): the hands
+and a head camera posed by the simulator's pose drive, no robot body. The arguments every robot shares (robot_name, world,
 spawn pose, asset_root, ...) come from sim_launch.common_arguments; robot.launch.py is this package's."""
 import os
 
 from launch.actions import DeclareLaunchArgument
 
-ROBOT_NAME = 'floating_ee'
+ROBOT_NAME = 'en02_op_floating'
 BRINGUP_PACKAGE = 'en02_op_description'
 ENABLE_TF_PREFIX = 'false'
 ROBOT_COORDS_Z = '0.0'
