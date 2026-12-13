@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!-- The floating rig (robot floating_ee): EN02-OP hands and a head camera, no robot, for teleoperated data collection.
      In a simulator each hand root (hand_<side>_cmc_link) and the head camera are free bodies posed by the simulator's
-     pose drive; it publishes world -> root on TF, so their joints are floating here. Real / mock: the hands are fixed
+     pose drive; it publishes base_footprint -> root on TF, so their joints are floating here. Real / mock: the hands are fixed
      to world (bench) and there is no head camera. base_footprint is the Quest data frame, at the spawn pose. -->
 <robot name="en02_op_floating" xmlns:xacro="http://ros.org/wiki/xacro">
   <xacro:include filename="$(find en02_op_description)/urdf/en02_op.ros2_control.xacro" />
@@ -49,7 +49,7 @@
   <link name="base_footprint" />
 
   <xacro:macro name="rig_hand" params="side">
-    <xacro:en02_op_hand prefix="hand_${side}" side="${side}" parent="world" joint_type="${'floating' if sim else 'fixed'}">
+    <xacro:en02_op_hand prefix="hand_${side}" side="${side}" parent="base_footprint" joint_type="${'floating' if sim else 'fixed'}">
       <origin xyz="0 ${0.15 if side == 'left' else -0.15} 0" rpy="0 0 0" />
     </xacro:en02_op_hand>
   </xacro:macro>
@@ -59,7 +59,7 @@
   <!-- Head camera (simulators): follows the headset through its pose target -->
   <xacro:if value="${sim and '$(arg head_camera)' == 'true'}">
     <joint name="head_camera_joint" type="floating">
-      <parent link="world" />
+      <parent link="base_footprint" />
       <child link="head_camera_link" />
     </joint>
     <!-- the camera body (Gazebo keeps only links with mass) -->
