@@ -20,13 +20,14 @@
   </xacro:macro>
 
   <!-- side: left | right (mirrored build). r_mcp mimics l_mcp: the 2/3-finger switching gear. -->
-  <xacro:macro name="en02_op_hand" params="prefix side parent *origin effort_ratio:=1.0 transmissions:=true camera:=true tcp:=true mesh_dir:=${en02_op_mesh_dir}">
+  <xacro:macro name="en02_op_hand" params="prefix side parent *origin effort_ratio:=1.0 transmissions:=true camera:=true tcp:=true mesh_dir:=${en02_op_mesh_dir} joint_type:=fixed">
     <xacro:unless value="${side in ('left', 'right')}">
       ${xacro.fatal("en02_op_hand: side must be 'left' or 'right'")}
     </xacro:unless>
     <xacro:property name="y_sign" value="${1.0 if side == 'left' else -1.0}" />
 
-    <joint name="${prefix}_cmc_joint" type="fixed" >
+    <!-- joint_type floating: the hand root is a free body posed by the simulator (TF), as on the floating rig -->
+    <joint name="${prefix}_cmc_joint" type="${joint_type}" >
       <parent link="${parent}" />
       <child link="${prefix}_cmc_link" />
       <xacro:insert_block name="origin" />

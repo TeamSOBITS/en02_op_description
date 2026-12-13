@@ -1,0 +1,43 @@
+# The floating rig with EN02-OP hands (robot floating_ee): the hands and a head camera, no robot body, for
+# teleoperated data collection. Each hand's root is a free body posed by the simulator's pose drive (target from
+# sobits_teleop); its fingers, wrist camera and TCP come from the hand's own descriptor (end_effectors).
+schema_version: 2
+robot_id: en02_op_floating
+version: "0.1.0"
+namespace: floating_ee
+description_package: en02_op_description
+
+urdf:
+  xacro: urdf/en02_op_floating.urdf.xacro
+  args:
+    hand_left_type: en02_op    # en02_op | none
+    hand_right_type: en02_op
+    head_camera: "true"
+
+base_frame: base_footprint
+joint_states_topic: joint_states
+groups: []
+
+end_effectors:
+  - side: left
+    type_arg: hand_left_type
+  - side: right
+    type_arg: hand_right_type
+
+sensors:
+  # No raw_topic: the recorder stores only the JPEG stream; the raw image is still published
+  cameras:
+    - name: head_camera
+      frame: head_camera_link
+      model: sim_pinhole_90deg
+      requires: {head_camera: "true"}
+      color:
+        frame: head_camera_color_optical_frame
+        compressed_topic: head_camera/color/image_raw/compressed
+        info_topic: head_camera/color/camera_info
+        encoding: rgb8
+        width: 1280
+        height: 720
+        fps: 30
+
+excluded_joints: []
