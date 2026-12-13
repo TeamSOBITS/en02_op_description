@@ -11,9 +11,8 @@ finger trajectories. Description, finger controllers and cameras follow config/e
 - isaac: the same entities in the Isaac runner (urdf2usd_ros scripts/isaac_sim.py, /isaac_sim): the hands' USDs
   (isaac_robot and its other side) with their in-process ros2_control and H.264 graphs off, the head camera from
   <asset_root>/usd/sensors/head_camera; the runner serves the same pose drive, joint topics and TF.
-- isaac: the same entities in the Isaac runner (urdf2usd_ros scripts/isaac_sim.py, /isaac_sim): the hands' USDs
-  (isaac_robot and its other side) with their in-process ros2_control and H.264 graphs off, the head camera from
-  <asset_root>/usd/sensors/head_camera; the runner serves the same pose drive, joint topics and TF.
+- gz: the rig is one model (the URDF with the roots' floating joints dropped: sim_launch.gz_free_links) with
+  gz_ros2_control and sobits_sim_worlds' pose drive system (the same drive, TF world -> root); cameras bridged.
 - none / mock: hands fixed to world, Dynamixel servos (port_left / port_right) or mock hardware, no head camera.
 base_footprint is the Quest data frame, at robot_coords_* in the world.
 """
@@ -30,10 +29,10 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction, RegisterEventHandler
 from launch.event_handlers import OnProcessExit
-from launch.substitutions import Command
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from sobits_robot_descriptor import load_file
+import xacro
 import yaml
 
 # ---- the hand: everything below this block is the same in every hand package's rig launch
@@ -44,13 +43,14 @@ HAND_ARGS = [
     ('port_right', '/dev/ttyUSB1', 'none: U2D2 of the right hand'),
 ]
 # simulator -> the rig xacro's hardware
-HARDWARE = {'mujoco': 'mujoco', 'isaac': 'isaac', 'none': 'dynamixel', 'mock': 'mock'}
-SIMULATOR = ('none', 'mujoco | isaac | none (real servos, hands fixed to world)'
+HARDWARE = {'mujoco': 'mujoco', 'isaac': 'isaac', 'gz': 'gz', 'none': 'dynamixel', 'mock': 'mock'}
+SIMULATOR = ('none', 'mujoco | isaac | gz | none (real servos, hands fixed to world)'
                      ' | mock (both: no head camera)')
+ROOT = 'hand_{}_cmc_link'  # the free root of a side
 
 
 def hand_xacro_args(a):
-    return f' port_left:={a["port_left"]} port_right:={a["port_right"]}'
+    return {'port_left': a['port_left'], 'port_right': a['port_right']}
 
 
 def hand_descriptor_args(a):
@@ -65,6 +65,11 @@ def hand_export(a, side):
 def hand_isaac_nodes(a, ns, sides):
     """Isaac: extra nodes for the hands' cameras (none: the USD publishes the descriptor's topics)."""
     return []
+
+
+def hand_gz_cameras(a, ns, sides):
+    """Gazebo: (cameras of which only the image is bridged, on <cam>/color_gz/image_raw; nodes completing them)."""
+    return [], []
 # ----
 
 
@@ -77,6 +82,7 @@ HEAD_CAMERA = '''<mujoco model="head_camera"><worldbody><body name="head_camera_
 # Server parameters of the pose drive and the Isaac graphs off: the in-process controller_manager (SimEntitySystem
 # replaces it) and Isaac's H.264 stream (the republishers below send JPEG on that topic)
 DRIVE_PARAMS = {'mujoco': 'mujoco_plugins.pose_drives.', 'isaac': 'pose_drives.'}
+SIMS = ('mujoco', 'isaac', 'gz')  # gz: the drive is in the model (floating_rig.gazebo.xacro)
 ISAAC_GRAPHS_OFF = 'ROS2_Control,HelperCompressed'
 ARGS = [
     ('robot_name', 'floating_ee', 'Namespace (the Quest app profile "End effector only")'),
@@ -137,7 +143,7 @@ def launch_setup(context):
     if simulator not in HARDWARE:
         raise RuntimeError(f"floating_ee ({HAND}): simulator:={simulator} is not supported (yet): "
                            f"{' | '.join(HARDWARE)}")
-    sim = simulator in DRIVE_PARAMS
+    sim = simulator in SIMS
     hands = {s: a[f'hand_{s}_type'] for s in SIDES}
     sides = [s for s in SIDES if hands[s] != 'none']
     head = sim and a['head_camera'] == 'true'
@@ -146,15 +152,19 @@ def launch_setup(context):
                      args={**{f'hand_{s}_type': hands[s] for s in SIDES}, 'head_camera': str(head).lower(),
                            **hand_descriptor_args(a)})
     x, y, z, yaw = (float(a[k]) for k in ('robot_coords_x', 'robot_coords_y', 'robot_coords_z', 'robot_coords_Y'))
-    xargs = (f' hardware:={HARDWARE[simulator]} namespace:={ns} hand_left_type:={hands["left"]}'
-             f' hand_right_type:={hands["right"]} head_camera:={str(head).lower()}'
-             f' world_xyz:="{x} {y} {z}" world_yaw:={yaw}' + hand_xacro_args(a))
-    description = ParameterValue(Command(['xacro ', os.path.join(share, 'urdf', f'{HAND}_floating.urdf.xacro'), xargs]),
-                                 value_type=str)
     yaml_path, controllers = controllers_yaml(desc, sim)
+    xargs = {'hardware': HARDWARE[simulator], 'namespace': ns, 'hand_left_type': hands['left'],
+             'hand_right_type': hands['right'], 'head_camera': str(head).lower(), 'world_xyz': f'{x} {y} {z}',
+             'world_yaw': str(yaw), **hand_xacro_args(a)}
+    if simulator == 'gz':
+        drive_args = ('drive_frequency', 'drive_max_force', 'drive_max_torque')
+        xargs.update(controllers_yaml=yaml_path, **{k: a[k] for k in drive_args})
+    description = xacro.process_file(os.path.join(share, 'urdf', f'{HAND}_floating.urdf.xacro'),
+                                     mappings=xargs).toxml()
 
     actions = [Node(package='robot_state_publisher', executable='robot_state_publisher', namespace=ns, output='log',
-                    parameters=[{'robot_description': description, 'use_sim_time': sim}])]
+                    parameters=[{'robot_description': ParameterValue(description, value_type=str),
+                                 'use_sim_time': sim}])]
     if sim:
         # base_footprint in the world: the frame of the pose targets
         c, s = math.cos(yaw / 2), math.sin(yaw / 2)
@@ -169,6 +179,31 @@ def launch_setup(context):
             return {p + 'topic': topic, p + 'frame_pose': frame, p + 'frequency': a['drive_frequency'],
                     p + 'max_force': a['drive_max_force'], p + 'max_torque': a['drive_max_torque']}
 
+    if simulator == 'gz':
+        from sobits_sim_worlds.sim_launch import gz_free_links
+        poses = {ROOT.format(side): world(SPAWN[side]) for side in sides}
+        if head:
+            poses['head_camera_link'] = world(SPAWN['head'])
+        image_only, nodes = hand_gz_cameras(a, ns, sides)
+        bridged = [c.name for c in desc.cameras if c.name not in image_only]
+        actions += [
+            Node(package='ros_gz_sim', executable='create', output='log',
+                 arguments=['-file', gz_free_links(description, poses), '-name', ns]),
+            # deletes the model on exit
+            Node(package='sobits_sim_worlds', executable='sim_entity.py', name=f'sim_entity_{ns}', output='screen',
+                 arguments=['--sim', 'gz', '--name', ns]),
+            Node(package='ros_gz_bridge', executable='parameter_bridge', namespace=ns, output='log',
+                 arguments=[f'/{ns}/{c}/{t}' for c in bridged
+                            for t in ('color@sensor_msgs/msg/Image[gz.msgs.Image',
+                                      'camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo')]
+                 + [f'/{ns}/{c}/color@sensor_msgs/msg/Image[gz.msgs.Image' for c in image_only],
+                 remappings=[r for c in bridged for r in ((f'/{ns}/{c}/color', f'/{ns}/{c}/color/image_raw'),
+                                                          (f'/{ns}/{c}/camera_info', f'/{ns}/{c}/color/camera_info'))]
+                 + [(f'/{ns}/{c}/color', f'/{ns}/{c}/color_gz/image_raw') for c in image_only],
+                 parameters=[{'use_sim_time': True}]),
+            *nodes,
+        ]
+    elif sim:
         mujoco = simulator == 'mujoco'
         first = a['mujoco_robot' if mujoco else 'isaac_robot']
         if not os.path.isfile(first):
@@ -197,10 +232,12 @@ def launch_setup(context):
                 uri = os.path.join(os.path.dirname(exports), 'sensors', 'head_camera', 'head_camera.usda')
             actions.append(spawn(simulator, ns, name, uri, world(SPAWN['head']),
                                  {**drive(name, 'head_camera/pose_target'), **extra}))
-    # Simulators: SimEntitySystem attaches to the spawned entities (it waits for them while configuring)
-    actions.append(Node(package='controller_manager', executable='ros2_control_node', namespace=ns, output='log',
-                        parameters=[yaml_path, {'use_sim_time': sim}],
-                        remappings=[('controller_manager/robot_description', 'robot_description')]))
+    # MuJoCo, Isaac: SimEntitySystem attaches to the spawned entities (it waits for them while configuring);
+    # Gazebo runs the controller_manager in the model (gz_ros2_control)
+    if simulator != 'gz':
+        actions.append(Node(package='controller_manager', executable='ros2_control_node', namespace=ns, output='log',
+                            parameters=[yaml_path, {'use_sim_time': sim}],
+                            remappings=[('controller_manager/robot_description', 'robot_description')]))
     if sim:
         actions += [
             Node(package='image_transport', executable='republish', name=f'{cam.name}_compressed', namespace=ns,
@@ -210,7 +247,7 @@ def launch_setup(context):
                  parameters=[{'use_sim_time': True, 'in_transport': 'raw', 'out_transport': 'compressed'}])
             for cam in desc.cameras
         ]
-        if not mujoco:
+        if simulator == 'isaac':
             actions += hand_isaac_nodes(a, ns, sides)
     # A cold Isaac stalls /clock while it first renders the cameras, and the loading waits for the control loop
     spawner = Node(package='controller_manager', executable='spawner', namespace=ns, output='screen',
