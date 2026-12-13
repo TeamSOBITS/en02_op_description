@@ -34,11 +34,18 @@
         </geometry>
         <material name="black" />
       </visual>
+      <!-- Bracket as three boxes fitted to hand_cam_base.stl: plate on the palm, diagonal arm, camera plate -->
       <collision>
-        <origin xyz="0.0 0.0 0.0" rpy="0.0 0.0 0.0" />
-        <geometry>
-          <box size="0.05 0.05 0.05" />
-        </geometry>
+        <origin xyz="0.0030 -0.0133 -0.0221" rpy="0.0 0.0 0.0" />
+        <geometry><box size="0.0200 0.0265 0.0582" /></geometry>
+      </collision>
+      <collision>
+        <origin xyz="0.0347 -0.0136 -0.0222" rpy="0.0 0.0 0.576" />
+        <geometry><box size="0.0504 0.0105 0.0229" /></geometry>
+      </collision>
+      <collision>
+        <origin xyz="0.0729 0.0209 -0.0221" rpy="0.0 0.0 ${pi/4}" />
+        <geometry><box size="0.0612 0.0050 0.0480" /></geometry>
       </collision>
     </link>
 
@@ -56,11 +63,10 @@
         </geometry>
         <material name="black" />
       </visual>
+      <!-- Box fitted to cam_elp.stl (board, housing and lens) -->
       <collision>
-        <origin xyz="0.0 0.0 0.0" rpy="0.0 0.0 0.0" />
-        <geometry>
-          <box size="0.05 0.05 0.05" />
-        </geometry>
+        <origin xyz="0.0 0.0103 0.0" rpy="0.0 0.0 0.0" />
+        <geometry><box size="0.0380 0.0339 0.0380" /></geometry>
       </collision>
     </link>
 
