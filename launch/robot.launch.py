@@ -8,9 +8,16 @@ finger trajectories. Description, finger controllers and cameras follow config/e
   <ns>_hand_<side> / <ns>_head_camera of the running mujoco_sim_server with a pose drive (its clamped PD wrench
   every physics step; the head camera, a mocap body, is set to its target). The server publishes world -> root on
   TF; the controller_manager runs here with one SimEntitySystem per hand.
+- isaac: the same entities in the Isaac runner (urdf2usd_ros scripts/isaac_sim.py, /isaac_sim): the hands' USDs
+  (isaac_robot and its other side) with their in-process ros2_control and H.264 graphs off, the head camera from
+  <asset_root>/usd/sensors/head_camera; the runner serves the same pose drive, joint topics and TF.
+- isaac: the same entities in the Isaac runner (urdf2usd_ros scripts/isaac_sim.py, /isaac_sim): the hands' USDs
+  (isaac_robot and its other side) with their in-process ros2_control and H.264 graphs off, the head camera from
+  <asset_root>/usd/sensors/head_camera; the runner serves the same pose drive, joint topics and TF.
 - none / mock: hands fixed to world, Dynamixel servos (port_left / port_right) or mock hardware, no head camera.
 base_footprint is the Quest data frame, at robot_coords_* in the world.
 """
+import json
 import math
 import os
 import tempfile
@@ -36,8 +43,10 @@ HAND_ARGS = [
     ('port_left', '/dev/ttyUSB0', 'none: U2D2 of the left hand'),
     ('port_right', '/dev/ttyUSB1', 'none: U2D2 of the right hand'),
 ]
-HARDWARE = {'mujoco': 'mujoco', 'none': 'dynamixel', 'mock': 'mock'}  # simulator -> the rig xacro's hardware
-SIMULATOR = ('none', 'mujoco | none (real servos, hands fixed to world) | mock (both: no head camera)')
+# simulator -> the rig xacro's hardware
+HARDWARE = {'mujoco': 'mujoco', 'isaac': 'isaac', 'none': 'dynamixel', 'mock': 'mock'}
+SIMULATOR = ('none', 'mujoco | isaac | none (real servos, hands fixed to world)'
+                     ' | mock (both: no head camera)')
 
 
 def hand_xacro_args(a):
@@ -49,8 +58,13 @@ def hand_descriptor_args(a):
 
 
 def hand_export(a, side):
-    """Directory of the exported hand of one side under <asset_root>/mjcf/end_effectors."""
+    """Directory of the exported hand of one side under <asset_root>/<mjcf|usd>/end_effectors."""
     return f'{HAND}_{side}'
+
+
+def hand_isaac_nodes(a, ns, sides):
+    """Isaac: extra nodes for the hands' cameras (none: the USD publishes the descriptor's topics)."""
+    return []
 # ----
 
 
@@ -60,6 +74,10 @@ SPAWN = {'left': (0.35, 0.2, 1.0), 'right': (0.35, -0.2, 1.0), 'head': (0.0, 0.0
 HEAD_CAMERA = '''<mujoco model="head_camera"><worldbody><body name="head_camera_link" mocap="true">
   <camera name="head_camera" quat="-0.5 -0.5 0.5 0.5" fovy="77.4022" resolution="1280 720"/>
 </body></worldbody></mujoco>'''
+# Server parameters of the pose drive and the Isaac graphs off: the in-process controller_manager (SimEntitySystem
+# replaces it) and Isaac's H.264 stream (the republishers below send JPEG on that topic)
+DRIVE_PARAMS = {'mujoco': 'mujoco_plugins.pose_drives.', 'isaac': 'pose_drives.'}
+ISAAC_GRAPHS_OFF = 'ROS2_Control,HelperCompressed'
 ARGS = [
     ('robot_name', 'floating_ee', 'Namespace (the Quest app profile "End effector only")'),
     ('simulator', *SIMULATOR),
@@ -74,6 +92,7 @@ ARGS = [
     ('drive_max_force', '50.0', 'pose drive force limit [N]'),
     ('drive_max_torque', '5.0', 'pose drive torque limit [N m]'),
     ('mujoco_robot', '', 'mujoco: exported hand MJCF of one side (sim_minimal: robot_arguments.mujoco_robot_mjcf)'),
+    ('isaac_robot', '', 'isaac: exported hand USD of one side (sim_minimal: robot_arguments.isaac_robot_usd)'),
 ] + HAND_ARGS
 
 
@@ -94,16 +113,21 @@ def controllers_yaml(desc, use_sim_time):
     return f.name, ['joint_state_broadcaster'] + [g.controller for g in desc.groups]
 
 
-def root_offset(mjcf):
-    """Position of the first body in its MJCF (the exported hand sits above its file origin)."""
-    body = parse_xml(mjcf).getroot().find('worldbody/body')
-    return [float(v) for v in (body.get('pos') or '0 0 0').split()]
+def root_offset(path):
+    """Position of the hand root in its exported file (it sits above the file origin): MJCF first body / USD
+    manifest articulation_root_in_file (row-major, translation in the last row)."""
+    if path.endswith('.xml'):
+        body = parse_xml(path).getroot().find('worldbody/body')
+        return [float(v) for v in (body.get('pos') or '0 0 0').split()]
+    with open(os.path.splitext(path)[0] + '.manifest.json') as f:
+        return [float(v) for v in json.load(f)['articulation_root_in_file'][3][:3]]
 
 
-def spawn(ns, name, uri, xyz, params):
+def spawn(sim, ns, name, uri, xyz, params):
+    # Isaac: no delete on exit (a delete reloads the world there); sim_minimal reloads it before the next spawn
     return Node(package='sobits_sim_worlds', executable='sim_entity.py', name=f'sim_entity_{name}', output='screen',
-                arguments=['--sim', 'mujoco', '--name', name, '--uri', uri, '--pose', *[str(v) for v in xyz], '0.0',
-                           '--namespace', f'/{ns}', '--timeout', '60']
+                arguments=['--sim', sim, '--name', name, '--uri', uri, '--pose', *[str(v) for v in xyz], '0.0',
+                           '--namespace', f'/{ns}', '--timeout', '60', *(['--no-delete'] if sim == 'isaac' else [])]
                 + [x for k, v in params.items() for x in ('--param', f'{k}:={v}')])
 
 
@@ -113,7 +137,7 @@ def launch_setup(context):
     if simulator not in HARDWARE:
         raise RuntimeError(f"floating_ee ({HAND}): simulator:={simulator} is not supported (yet): "
                            f"{' | '.join(HARDWARE)}")
-    sim = simulator == 'mujoco'
+    sim = simulator in DRIVE_PARAMS
     hands = {s: a[f'hand_{s}_type'] for s in SIDES}
     sides = [s for s in SIDES if hands[s] != 'none']
     head = sim and a['head_camera'] == 'true'
@@ -141,30 +165,39 @@ def launch_setup(context):
                     z + p[2])
 
         def drive(name, topic):
-            p = f'mujoco_plugins.pose_drives.{name}.'
+            p = f'{DRIVE_PARAMS[simulator]}{name}.'
             return {p + 'topic': topic, p + 'frame_pose': frame, p + 'frequency': a['drive_frequency'],
                     p + 'max_force': a['drive_max_force'], p + 'max_torque': a['drive_max_torque']}
 
-        first = a['mujoco_robot']
+        mujoco = simulator == 'mujoco'
+        first = a['mujoco_robot' if mujoco else 'isaac_robot']
         if not os.path.isfile(first):
-            raise RuntimeError(f"MuJoCo hand not found: '{first}'")
+            raise RuntimeError(f"{simulator} hand not found: '{first}'")
+        # the exports of both sides sit next to each other: <root>/<fmt>/end_effectors/<hand>_<side>/<hand>.<ext>
+        exports = os.path.dirname(os.path.dirname(first))
+        extra = {} if mujoco else {'graphs_off': ISAAC_GRAPHS_OFF}
         for side in sides:
-            # the other side's export sits next to the given one: <root>/mjcf/end_effectors/<hand>_<side>/<hand>.xml
-            mjcf = os.path.join(os.path.dirname(os.path.dirname(first)), hand_export(a, side), os.path.basename(first))
-            offset = root_offset(mjcf)
+            path = os.path.join(exports, hand_export(a, side), os.path.basename(first))
+            offset = root_offset(path)
             at = world(SPAWN[side])
-            depth = {f'mujoco_plugins.cameras.{ns}_hand_{side}/hand_{side}_camera.depth_topic': ''}  # colour only
-            actions.append(spawn(ns, f'{ns}_hand_{side}', mjcf, [at[i] - offset[i] for i in range(3)],
-                                 {**drive(f'{ns}_hand_{side}', f'hand_{side}/pose_target'), **depth}))
+            name = f'{ns}_hand_{side}'
+            if mujoco:  # colour only
+                extra = {f'mujoco_plugins.cameras.{name}/hand_{side}_camera.depth_topic': ''}
+            actions.append(spawn(simulator, ns, name, path, [at[i] - offset[i] for i in range(3)],
+                                 {**drive(name, f'hand_{side}/pose_target'), **extra}))
         if head:
-            f = tempfile.NamedTemporaryFile('w', prefix='floating_ee_head_', suffix='.xml', delete=False)
-            f.write(HEAD_CAMERA)
-            f.close()
-            cam = f'mujoco_plugins.cameras.{ns}_head_camera/head_camera.'
-            actions.append(spawn(ns, f'{ns}_head_camera', f.name, world(SPAWN['head']),
-                                 {**drive(f'{ns}_head_camera', 'head_camera/pose_target'),
-                                  cam + 'frame_name': 'head_camera_color_optical_frame', cam + 'depth_topic': ''}))
-    # MuJoCo: SimEntitySystem attaches to the spawned entities (it waits for them while configuring)
+            name = f'{ns}_head_camera'
+            if mujoco:
+                f = tempfile.NamedTemporaryFile('w', prefix='floating_ee_head_', suffix='.xml', delete=False)
+                f.write(HEAD_CAMERA)
+                f.close()
+                uri, cam = f.name, f'mujoco_plugins.cameras.{name}/head_camera.'
+                extra = {cam + 'frame_name': 'head_camera_color_optical_frame', cam + 'depth_topic': ''}
+            else:  # exported once by urdf2usd_ros scripts/export_camera.py
+                uri = os.path.join(os.path.dirname(exports), 'sensors', 'head_camera', 'head_camera.usda')
+            actions.append(spawn(simulator, ns, name, uri, world(SPAWN['head']),
+                                 {**drive(name, 'head_camera/pose_target'), **extra}))
+    # Simulators: SimEntitySystem attaches to the spawned entities (it waits for them while configuring)
     actions.append(Node(package='controller_manager', executable='ros2_control_node', namespace=ns, output='log',
                         parameters=[yaml_path, {'use_sim_time': sim}],
                         remappings=[('controller_manager/robot_description', 'robot_description')]))
@@ -177,8 +210,12 @@ def launch_setup(context):
                  parameters=[{'use_sim_time': True, 'in_transport': 'raw', 'out_transport': 'compressed'}])
             for cam in desc.cameras
         ]
+        if not mujoco:
+            actions += hand_isaac_nodes(a, ns, sides)
+    # A cold Isaac stalls /clock while it first renders the cameras, and the loading waits for the control loop
     spawner = Node(package='controller_manager', executable='spawner', namespace=ns, output='screen',
-                   arguments=controllers + ['-c', f'/{ns}/controller_manager', '--controller-manager-timeout', '120'],
+                   arguments=controllers + ['-c', f'/{ns}/controller_manager', '--controller-manager-timeout', '120',
+                                            '--service-call-timeout', '60', '--switch-timeout', '60'],
                    parameters=[{'use_sim_time': sim}])
     if sim:
         from sobits_sim_worlds.sim_launch import wait_hardware_active

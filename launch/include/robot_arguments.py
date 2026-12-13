@@ -9,6 +9,7 @@ ROBOT_NAME = 'floating_ee'
 BRINGUP_PACKAGE = 'en02_op_description'
 ENABLE_TF_PREFIX = 'false'
 ROBOT_COORDS_Z = '0.0'
+ISAAC_SPAWNS_ITSELF = True  # robot.launch.py spawns the hands and the head camera (sim_launch)
 HAND = 'en02_op'
 
 
@@ -27,12 +28,22 @@ def module_arguments(sim):
                                   description='Pose drive: natural frequency [Hz] (critically damped)'),
             DeclareLaunchArgument('drive_max_force', default_value='50.0',
                                   description='Pose drive: force limit [N] (gravity compensated on top)'),
-            DeclareLaunchArgument('drive_max_torque', default_value='5.0', description='Pose drive: torque limit [N m]'),
+            DeclareLaunchArgument('drive_max_torque', default_value='5.0',
+                                  description='Pose drive: torque limit [N m]'),
         ]
     return args
 
 
+def _hand_file(context, root, fmt, ext):
+    side = 'left' if context.launch_configurations.get('hand_left_type', HAND) != 'none' else 'right'
+    return os.path.join(root, fmt, 'end_effectors', f'{HAND}_{side}', f'{HAND}.{ext}')
+
+
 def mujoco_robot_mjcf(context, root):
     """The exported hand of the first side present; robot.launch.py takes the other side's next to it."""
-    side = 'left' if context.launch_configurations.get('hand_left_type', HAND) != 'none' else 'right'
-    return os.path.join(root, 'mjcf', 'end_effectors', f'{HAND}_{side}', f'{HAND}.xml')
+    return _hand_file(context, root, 'mjcf', 'xml')
+
+
+def isaac_robot_usd(context, root):
+    """The exported hand USD of the first side present; robot.launch.py spawns both sides and the head camera."""
+    return _hand_file(context, root, 'usd', 'usd')

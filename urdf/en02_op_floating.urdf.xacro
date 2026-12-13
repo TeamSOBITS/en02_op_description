@@ -9,18 +9,18 @@
 
   <xacro:arg name="hand_left_type"  default="en02_op" />  <!-- en02_op | none -->
   <xacro:arg name="hand_right_type" default="en02_op" />
-  <!-- none (description only) | mock | dynamixel (real servos) | mujoco -->
+  <!-- none (description only) | mock | dynamixel (real servos) | mujoco | isaac -->
   <xacro:arg name="hardware"        default="none" />
-  <xacro:arg name="namespace"       default="floating_ee" />  <!-- mujoco: entities <namespace>_hand_<side> -->
+  <xacro:arg name="namespace"       default="floating_ee" />  <!-- sims: entities <namespace>_hand_<side> -->
   <xacro:arg name="world_xyz"       default="0 0 0" />  <!-- base_footprint in the world -->
   <xacro:arg name="world_yaw"       default="0" />
   <xacro:arg name="port_left"       default="/dev/ttyUSB0" />
   <xacro:arg name="port_right"      default="/dev/ttyUSB1" />
   <xacro:arg name="head_camera"     default="true" />  <!-- simulators only -->
   <xacro:property name="hardware" value="$(arg hardware)" />
-  <xacro:property name="sim" value="${hardware == 'mujoco'}" />
-  <xacro:unless value="${hardware in ('none', 'mock', 'dynamixel', 'mujoco')}">
-    ${xacro.fatal("en02_op_floating: hardware must be none, mock, dynamixel or mujoco")}
+  <xacro:property name="sim" value="${hardware in ('mujoco', 'isaac')}" />
+  <xacro:unless value="${hardware in ('none', 'mock', 'dynamixel', 'mujoco', 'isaac')}">
+    ${xacro.fatal("en02_op_floating: hardware must be none, mock, dynamixel, mujoco or isaac")}
   </xacro:unless>
   <xacro:property name="sides" value="${[s for s, t in (('left', '$(arg hand_left_type)'), ('right', '$(arg hand_right_type)')) if t != 'none']}" />
   <xacro:unless value="${'$(arg hand_left_type)' in ('en02_op', 'none') and '$(arg hand_right_type)' in ('en02_op', 'none') and sides}">
@@ -65,16 +65,18 @@
     <link name="head_camera_color_optical_frame" />
   </xacro:if>
 
-  <!-- One hardware component per hand: in MuJoCo each hand is its own entity -->
+  <!-- One hardware component per hand: in a simulator each hand is its own entity, served by mujoco_sim_server or
+       the Isaac runner (/isaac_sim) -->
   <xacro:macro name="rig_hand_control" params="side">
     <ros2_control name="hand_${side}_system" type="system">
-      <xacro:if value="${hardware == 'mujoco'}">
+      <xacro:if value="${sim}">
         <hardware>
           <plugin>mujoco_ros2_control/SimEntitySystem</plugin>
           <param name="entity">$(arg namespace)_hand_${side}</param>
+          <param name="server">${'/isaac_sim' if hardware == 'isaac' else '/mujoco_sim_server'}</param>
         </hardware>
       </xacro:if>
-      <xacro:unless value="${hardware == 'mujoco'}">
+      <xacro:unless value="${sim}">
         <xacro:standalone_hardware hardware="${hardware}" port="${ports[side]}" />
       </xacro:unless>
       <xacro:en02_op_ros2_control_joints prefix="hand_${side}" side="${side}" sim="${hardware != 'dynamixel'}"
