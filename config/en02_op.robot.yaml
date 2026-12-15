@@ -16,7 +16,8 @@ base_frame: world
 joint_states_topic: joint_states
 
 groups:
-  # 7 servos; r_mcp mirrors l_mcp (2/3-finger switching gear)
+  # 7 servos; r_mcp mirrors l_mcp (2/3-finger switching gear). states: 2-finger mode (l_mcp), as sobits_teleop's
+  # config/hands/en02_op.yaml presets
   - name: hand_left
     controller: hand_left_position_controller
     requires: {side: left}
@@ -24,6 +25,19 @@ groups:
     joints: [hand_left_finger_l_mcp_joint, hand_left_finger_l_pip_joint, hand_left_finger_l_dip_joint,
              hand_left_finger_c_mcp_joint, hand_left_finger_c_ip_joint, hand_left_finger_r_pip_joint,
              hand_left_finger_r_dip_joint]
+    states:
+      initial: {hand_left_finger_l_mcp_joint: -1.5707, hand_left_finger_l_pip_joint: 1.5707,
+                hand_left_finger_l_dip_joint: 0.0, hand_left_finger_c_mcp_joint: -1.5707,
+                hand_left_finger_c_ip_joint: 0.0, hand_left_finger_r_pip_joint: -1.5707,
+                hand_left_finger_r_dip_joint: 0.0}
+      open: {hand_left_finger_l_mcp_joint: -1.5707, hand_left_finger_l_pip_joint: 1.5707,
+             hand_left_finger_l_dip_joint: 0.0, hand_left_finger_c_mcp_joint: -1.5707,
+             hand_left_finger_c_ip_joint: 0.0, hand_left_finger_r_pip_joint: -1.5707,
+             hand_left_finger_r_dip_joint: 0.0}
+      close: {hand_left_finger_l_mcp_joint: -1.5707, hand_left_finger_l_pip_joint: -0.5,
+              hand_left_finger_l_dip_joint: -1.5707, hand_left_finger_c_mcp_joint: 0.5,
+              hand_left_finger_c_ip_joint: 1.5707, hand_left_finger_r_pip_joint: 0.5,
+              hand_left_finger_r_dip_joint: 1.5707}
   - name: hand_right
     controller: hand_right_position_controller
     requires: {side: right}
@@ -31,6 +45,19 @@ groups:
     joints: [hand_right_finger_l_mcp_joint, hand_right_finger_l_pip_joint, hand_right_finger_l_dip_joint,
              hand_right_finger_c_mcp_joint, hand_right_finger_c_ip_joint, hand_right_finger_r_pip_joint,
              hand_right_finger_r_dip_joint]
+    states:
+      initial: {hand_right_finger_l_mcp_joint: 1.5707, hand_right_finger_l_pip_joint: 1.5707,
+                hand_right_finger_l_dip_joint: 0.0, hand_right_finger_c_mcp_joint: 1.5707,
+                hand_right_finger_c_ip_joint: 0.0, hand_right_finger_r_pip_joint: -1.5707,
+                hand_right_finger_r_dip_joint: 0.0}
+      open: {hand_right_finger_l_mcp_joint: 1.5707, hand_right_finger_l_pip_joint: 1.5707,
+             hand_right_finger_l_dip_joint: 0.0, hand_right_finger_c_mcp_joint: 1.5707,
+             hand_right_finger_c_ip_joint: 0.0, hand_right_finger_r_pip_joint: -1.5707,
+             hand_right_finger_r_dip_joint: 0.0}
+      close: {hand_right_finger_l_mcp_joint: 1.5707, hand_right_finger_l_pip_joint: -0.5,
+              hand_right_finger_l_dip_joint: -1.5707, hand_right_finger_c_mcp_joint: -0.5,
+              hand_right_finger_c_ip_joint: -1.5707, hand_right_finger_r_pip_joint: 0.5,
+              hand_right_finger_r_dip_joint: 1.5707}
 
 sensors:
   # Wrist camera (en02_op_camera.xacro): ELP-USBGS1200P01-H120 in its calibrated 640x480 mode
