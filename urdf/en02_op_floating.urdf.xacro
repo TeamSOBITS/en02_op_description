@@ -91,7 +91,7 @@
       <xacro:unless value="${sim and hardware != 'gz'}">
         <xacro:standalone_hardware hardware="${hardware}" port="${ports[side]}" />
       </xacro:unless>
-      <xacro:en02_op_ros2_control_joints prefix="hand_${side}" side="${side}" sim="${hardware != 'dynamixel'}"
+      <xacro:en02_op_ros2_control_joints prefix="hand_${side}" side="${side}" sim="${hardware != 'dynamixel'}" limiter="${hardware != 'gz'}"
                                          dxl_id_base="${dxl_id_base[side]}" />
     </ros2_control>
   </xacro:macro>

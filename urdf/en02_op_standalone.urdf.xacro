@@ -31,7 +31,7 @@
     <ros2_control name="$(arg prefix)_system" type="system">
       <xacro:standalone_hardware hardware="${hardware}" port="$(arg port)" />
       <xacro:en02_op_ros2_control_joints prefix="$(arg prefix)" side="$(arg side)"
-                                         sim="${hardware != 'dynamixel'}" dxl_id_base="$(arg dxl_id_base)" />
+                                         sim="${hardware != 'dynamixel'}" limiter="${hardware != 'gz'}" dxl_id_base="$(arg dxl_id_base)" />
       <xacro:if value="${'$(arg mount)' == 'floating'}">
         <xacro:floating_mount_ros2_control_joints prefix="$(arg prefix)" />
       </xacro:if>
